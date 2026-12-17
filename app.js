@@ -26,6 +26,7 @@ let state=load(),toastTimer;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{notify("無法儲存，請檢查瀏覽器儲存空間。")}}
 function today(){return state.days[todayKey()]||{completed:[],bonus:false}}
 function completed(){return today().completed||[]}
+function setMood(mood,duration=1900){const stage=$(".visual-stage");if(!stage)return;stage.classList.remove("is-smiling","is-turning","is-celebrating");stage.classList.add("is-"+mood);const chip=$("#mood-chip");if(chip)chip.textContent=mood==="celebrating"?"✦ Zoe 為你開心！":mood==="turning"?"♡ Zoe 正在看著你": "✦ Zoe 對你露出微笑";clearTimeout(stage.moodTimer);stage.moodTimer=setTimeout(()=>stage.classList.remove("is-"+mood),duration)}
 function notify(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2400)}
 function addBond(n){state.bond=Math.min(100,state.bond+n);state.xp+=n*2}
 function addCredits(n){state.credits+=n}
@@ -45,6 +46,7 @@ function renderTasks(){
  renderStats();
 }
 function completeTask(id){
+ setMood("celebrating",2800);
  const task=TASKS.find(t=>t.id===id);if(!task||completed().includes(id))return;
  const record=today();record.completed.push(id);state.days[todayKey()]=record;addCredits(task.reward);addBond(task.affection);state.totalDone++;
  appendMessage("太棒了！「"+task.title+"」完成了。你真的很有效率，我替你開心！ ✨","girl");
@@ -62,7 +64,7 @@ function answer(input){
  else if(/謝謝|感謝/.test(q))response="不用客氣呀，這就是我的工作。能幫上忙，我也很開心。";
  else if(/你好|嗨|早安|晚安/.test(q))response="嗨！很高興你來找我。今天想先處理工作，還是先聊聊天呢？";
  else response="我明白了。可以再多告訴我一點嗎？我想更了解你的想法，才能幫你安排得更好。";
- appendMessage(input,"user");setTimeout(()=>appendMessage(response,"girl"),180);addBond(1);save();renderStats();
+ appendMessage(input,"user");setMood("smiling",2100);setTimeout(()=>appendMessage(response,"girl"),180);addBond(1);save();renderStats();
 }
 function renderStories(){const list=$("#story-list");list.replaceChildren();STORIES.forEach((s,i)=>{const unlocked=state.bond>=s.level,card=document.createElement("article");card.className="story-card"+(unlocked?"":" locked");card.innerHTML='<div class="story-art"></div><div class="story-copy"><small></small><b></b><p></p></div><span class="story-lock"></span>';card.querySelector(".story-art").textContent=unlocked?s.icon:"🔒";card.querySelector(".story-copy small").textContent=s.tag;card.querySelector(".story-copy b").textContent=s.title;card.querySelector(".story-copy p").textContent=s.desc;card.querySelector(".story-lock").textContent=unlocked?"閱讀 →":"好感度 "+s.level;if(unlocked)card.addEventListener("click",()=>{appendMessage(s.line,"girl");switchTab("chat");state.seenStories.push(i);save()});list.append(card)})}
 function renderOutfits(){const list=$("#outfit-list");list.replaceChildren();OUTFITS.forEach(o=>{const owned=state.outfits.includes(o.id),unlocked=owned||(o.level!==undefined&&state.bond>=o.level),btn=document.createElement("button");btn.className="outfit-option"+(state.outfit===o.id?" selected":"");btn.type="button";btn.innerHTML='<span class="outfit-symbol"></span><b></b><small></small>';btn.querySelector(".outfit-symbol").textContent=o.icon;btn.querySelector("b").textContent=o.name;btn.querySelector("small").textContent=state.outfit===o.id?"目前穿著":owned?"已解鎖 · 點擊穿上":o.level!==undefined?"好感度 "+o.level+" 解鎖":"解鎖價格："+o.cost+" Credits";btn.addEventListener("click",()=>{if(!owned){if(o.level!==undefined&&state.bond<o.level){notify("好感度達到 "+o.level+" 才能解鎖這套造型。");return}if(o.cost>state.credits){notify("Credits 不足，先完成更多任務吧！");return}state.credits-=o.cost;state.outfits.push(o.id);notify("成功解鎖："+o.name)}state.outfit=o.id;$("#outfit-name").textContent=o.name;save();renderOutfits();renderStats()});list.append(btn)})}
@@ -71,7 +73,7 @@ $$(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 $$("[data-go]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.go)));
 $("#prompt-list").addEventListener("click",e=>{const b=e.target.closest("[data-prompt]");if(b)answer(b.dataset.prompt)});
 $("#chat-form").addEventListener("submit",e=>{e.preventDefault();const input=$("#chat-input"),value=input.value.trim();if(!value)return;input.value="";answer(value)});
-$("[data-action=greet]").addEventListener("click",()=>{appendMessage("早安！我已經準備好今天的工作清單了。先喝杯咖啡，我們一起開始吧！","girl");addBond(2);save();renderStats();notify("Zoe 的心情變好了 ♡")});
+$("[data-action=greet]").addEventListener("click",()=>{setMood("smiling",2300);appendMessage("早安！我已經準備好今天的工作清單了。先喝杯咖啡，我們一起開始吧！","girl");addBond(2);save();renderStats();notify("Zoe 的心情變好了 ♡")});
 $("#reset-game").addEventListener("click",()=>{if(!confirm("確定要重設所有遊戲進度嗎？此操作無法復原。"))return;state=fresh();save();renderTasks();renderStories();renderOutfits();renderStats();$("#chat-window").replaceChildren();appendMessage("嗨！我是 Zoe，你的私人 AI 助理。今天想先做些什麼呢？","girl");notify("遊戲進度已重設。")});
 if(state.lastVisit!==todayKey()){state.lastVisit=todayKey();save();$("#hero-line").textContent="歡迎回來！新的一天開始了，今天也讓我幫你安排妥當吧。"}
 updateGreeting();
