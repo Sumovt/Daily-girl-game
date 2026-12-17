@@ -1,191 +1,80 @@
-const TASKS = [
-  { id: "water", label: "喝一杯水", icon: "💧" },
-  { id: "move", label: "活動身體 10 分鐘", icon: "🌿" },
-  { id: "read", label: "閱讀 10 分鐘", icon: "📖" },
-  { id: "tidy", label: "整理一個小角落", icon: "🧺" },
+const TASKS=[
+{id:"schedule",title:"整理今天的工作日程",detail:"規劃今天最重要的三件事",reward:100,affection:5,icon:"▤"},
+{id:"report",title:"完成一份工作報告",detail:"專注完成一項重要工作",reward:150,affection:8,icon:"✎"},
+{id:"coffee",title:"和 Zoe 聊聊天",detail:"花一點時間交流今天的想法",reward:80,affection:5,icon:"♡"},
+{id:"challenge",title:"完成今日工作挑戰",detail:"完成今天最後一項挑戰",reward:200,affection:10,icon:"✦"}
 ];
-
-const STORAGE_KEY = "qingri-game-v1";
-const RESPONSES = {
-  "今天心情如何？": "今天心情還不錯，因為可以和你說說話呀。你呢？不管今天是晴天還是陰天，都可以慢慢來。",
-  "給我一點鼓勵": "你已經很努力了，記得不用一次做到完美。先完成一件小事，就值得給自己一個大大的稱讚！",
-  "說個可愛的笑話": "為什麼小熊不喜歡下雨？因為牠怕變成「濕」熊～好啦，這個笑話有沒有讓你嘴角上揚一點？",
-  "我完成一個任務了！": "太棒了！每一個小小的完成，都是在好好照顧自己。要不要再挑一件簡單的來做？",
-};
-
-const todayLabel = document.querySelector("#today-label");
-const streakCount = document.querySelector("#streak-count");
-const taskCount = document.querySelector("#task-count");
-const progressTrack = document.querySelector("#progress-track");
-const progressFill = document.querySelector("#progress-fill");
-const progressCaption = document.querySelector("#progress-caption");
-const taskList = document.querySelector("#task-list");
-const completeMessage = document.querySelector("#complete-message");
-const chatWindow = document.querySelector("#chat-window");
-const storageWarning = document.querySelector("#storage-warning");
-
-function localDateKey(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+const STORIES=[
+{level:0,title:"初次見面",tag:"CHAPTER 01 · FIRST HELLO",desc:"認識 Zoe，了解她的工作方式與小小個性。",icon:"☀",line:"很高興正式認識你！從今天開始，工作上的大小事就交給我吧。"},
+{level:20,title:"建立默契",tag:"CHAPTER 02 · TEAMWORK",desc:"完成日常任務，解鎖你們之間更自然的對話。",icon:"☕",line:"我發現我們越來越有默契了。你的習慣，我好像慢慢都記住了。"},
+{level:50,title:"下班後的小驚喜",tag:"CHAPTER 03 · AFTER HOURS",desc:"工作告一段落，Zoe 準備了一個特別的小驚喜。",icon:"✧",line:"今天辛苦了！如果你不趕時間，我想邀請你去喝杯咖啡。"},
+{level:80,title:"專屬時光",tag:"CHAPTER 04 · OUR MOMENT",desc:"解鎖 Zoe 的專屬故事與特別互動。",icon:"♡",line:"有你一起完成每天的事情，已經成為我最期待的日常了。"}
+];
+const OUTFITS=[
+{id:"knit",name:"奶油白針織",desc:"溫柔日常 · 預設造型",icon:"◇",cost:0},
+{id:"office",name:"優雅辦公套裝",desc:"專業俐落 · 300 Credits",icon:"▣",cost:300},
+{id:"casual",name:"午後休閒風",desc:"輕鬆自在 · 500 Credits",icon:"☼",cost:500},
+{id:"evening",name:"晚間優雅造型",desc:"特別時刻 · 好感度 50",icon:"✧",cost:0,level:50}
+];
+const KEY="zoe-assistant-alpha1";
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const todayKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
+const fresh=()=>({credits:500,bond:0,xp:0,totalDone:0,days:{},outfits:["knit"],outfit:"knit",seenStories:[],lastVisit:todayKey()});
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==="object"?{...fresh(),...v,days:v.days||{}}:fresh()}catch{return fresh()}}
+let state=load(),toastTimer;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{notify("無法儲存，請檢查瀏覽器儲存空間。")}}
+function today(){return state.days[todayKey()]||{completed:[],bonus:false}}
+function completed(){return today().completed||[]}
+function notify(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2400)}
+function addBond(n){state.bond=Math.min(100,state.bond+n);state.xp+=n*2}
+function addCredits(n){state.credits+=n}
+function renderStats(){
+ $("#credits").textContent=state.credits;$("#bond").textContent=state.bond;$("#bond-stat").textContent=state.bond;$("#level").textContent=1+Math.floor(state.xp/100);$("#level-stat").textContent=1+Math.floor(state.xp/100);$("#total-done").textContent=state.totalDone;
+ $("#bond-progress").style.width=state.bond+"%";
+ const date=new Intl.DateTimeFormat("zh-Hant",{month:"long",day:"numeric",weekday:"short"}).format(new Date());$("#today-label").textContent=date;$("#date-stamp").textContent=date;
+ const count=completed().length,pct=Math.round(count/TASKS.length*100);
+ ["#task-summary","#task-summary-2"].forEach(s=>$(s).textContent=count+" / "+TASKS.length+" 項任務完成");
+ ["#task-percent","#task-percent-2"].forEach(s=>$(s).textContent=pct+"%");
+ ["#task-progress","#task-progress-2"].forEach(s=>$(s).style.width=pct+"%");
+ $("#next-task").textContent=count===4?"今日任務全部完成！Zoe 為你感到驕傲。": "下一步："+TASKS.find(t=>!completed().includes(t.id)).title+"。";
 }
-
-function emptyState() {
-  return { days: {} };
+function renderTasks(){
+ const list=$("#task-list");list.replaceChildren();
+ TASKS.forEach(task=>{const done=completed().includes(task.id),row=document.createElement("button");row.className="task-item"+(done?" done":"");row.type="button";row.innerHTML='<span class="task-check">✓</span><span class="task-info"><b></b><small></small></span><span class="task-reward"></span>';row.querySelector(".task-info b").textContent=task.title;row.querySelector(".task-info small").textContent=task.detail;row.querySelector(".task-reward").textContent=done?"已領取":"+"+task.reward+" ◈";row.addEventListener("click",()=>completeTask(task.id));list.append(row)});
+ renderStats();
 }
-
-function loadState() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return emptyState();
-    const parsed = JSON.parse(saved);
-    if (!parsed || typeof parsed !== "object" || !parsed.days || typeof parsed.days !== "object") {
-      throw new Error("Saved game data has an invalid format.");
-    }
-    return parsed;
-  } catch (error) {
-    storageWarning.hidden = false;
-    storageWarning.textContent = "無法讀取上次的任務紀錄，今天仍可繼續使用。";
-    console.error("Unable to load daily game progress:", error);
-    return emptyState();
-  }
+function completeTask(id){
+ const task=TASKS.find(t=>t.id===id);if(!task||completed().includes(id))return;
+ const record=today();record.completed.push(id);state.days[todayKey()]=record;addCredits(task.reward);addBond(task.affection);state.totalDone++;
+ appendMessage("太棒了！「"+task.title+"」完成了。你真的很有效率，我替你開心！ ✨","girl");
+ $("#hero-line").textContent="做得很好！我就知道你一定可以完成。";
+ if(record.completed.length===TASKS.length&&!record.bonus){record.bonus=true;addCredits(200);addBond(10);notify("🎉 每日全勤！額外獲得 200 Credits 和 10 好感度！");appendMessage("今天的工作全部完成了！這是我準備的全勤小獎勵，請收下。♡","girl")}else notify("任務完成！ +"+task.reward+" Credits · 好感度 +"+task.affection);
+ save();renderTasks();renderStories();renderOutfits();
 }
-
-let state = loadState();
-let today = localDateKey();
-
-function getCompletedTasks(dayKey) {
-  const record = state.days[dayKey];
-  if (!record || !Array.isArray(record.completed)) return [];
-  return record.completed.filter((id) => TASKS.some((task) => task.id === id));
+function appendMessage(text,who){const box=document.createElement("div");box.className="message message-"+who;box.textContent=text;$("#chat-window").append(box);$("#chat-window").scrollTop=$("#chat-window").scrollHeight}
+function answer(input){
+ const q=input.toLowerCase();let response;
+ if(/工作|日程|安排|報告|任務/.test(q))response="當然！我已經把工作分成幾個小步驟。先處理最重要的事情，再留一點時間給自己。需要我陪你一起規劃嗎？";
+ else if(/鼓勵|累|辛苦|壓力/.test(q))response="你已經做得很好了。別忘了，效率不代表要一直逼自己。休息一下也很重要，我會在這裡陪你。♡";
+ else if(/心情|如何|今天/.test(q))response="今天心情很好，因為又能和你一起開始新的一天。你呢？今天有沒有什麼期待的事情？";
+ else if(/完成|成就|太棒/.test(q))response="真的很棒！每完成一件事，都離目標更近一步。我想替你記下這個小小的成就。✦";
+ else if(/謝謝|感謝/.test(q))response="不用客氣呀，這就是我的工作。能幫上忙，我也很開心。";
+ else if(/你好|嗨|早安|晚安/.test(q))response="嗨！很高興你來找我。今天想先處理工作，還是先聊聊天呢？";
+ else response="我明白了。可以再多告訴我一點嗎？我想更了解你的想法，才能幫你安排得更好。";
+ appendMessage(input,"user");setTimeout(()=>appendMessage(response,"girl"),180);addBond(1);save();renderStats();
 }
-
-function saveState() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    storageWarning.hidden = true;
-  } catch (error) {
-    storageWarning.hidden = false;
-    storageWarning.textContent = "無法保存紀錄，請檢查瀏覽器儲存空間或隱私設定。";
-    console.error("Unable to save daily game progress:", error);
-  }
-}
-
-function fullCompletion(dayKey) {
-  return getCompletedTasks(dayKey).length === TASKS.length;
-}
-
-function calculateStreak() {
-  const cursor = new Date();
-  if (!fullCompletion(today)) cursor.setDate(cursor.getDate() - 1);
-  let streak = 0;
-
-  while (fullCompletion(localDateKey(cursor))) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
-}
-
-function renderTasks() {
-  const completed = getCompletedTasks(today);
-  taskList.replaceChildren();
-
-  for (const task of TASKS) {
-    const row = document.createElement("li");
-    row.className = "task-row";
-
-    const label = document.createElement("label");
-    label.className = "task-label";
-
-    const checkbox = document.createElement("input");
-    checkbox.className = "task-checkbox";
-    checkbox.type = "checkbox";
-    checkbox.checked = completed.includes(task.id);
-    checkbox.setAttribute("aria-label", task.label);
-    checkbox.addEventListener("change", () => toggleTask(task.id, checkbox.checked));
-
-    const checkmark = document.createElement("span");
-    checkmark.className = "task-checkmark";
-    checkmark.setAttribute("aria-hidden", "true");
-    checkmark.textContent = "✓";
-
-    const text = document.createElement("span");
-    text.className = "task-text";
-    text.textContent = task.label;
-
-    const icon = document.createElement("span");
-    icon.className = "task-icon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = task.icon;
-
-    label.append(checkbox, checkmark, text, icon);
-    row.append(label);
-    taskList.append(row);
-  }
-
-  const count = completed.length;
-  const ratio = count / TASKS.length;
-  taskCount.textContent = `${count} / ${TASKS.length}`;
-  progressFill.style.width = `${ratio * 100}%`;
-  progressTrack.setAttribute("aria-valuenow", String(count));
-  progressCaption.textContent = count === TASKS.length
-    ? "太好了，今天的清單全部完成！"
-    : count === 0
-      ? "先從一件小事開始吧。"
-      : `再完成 ${TASKS.length - count} 件小事，就達成今天的目標。`;
-  completeMessage.hidden = count !== TASKS.length;
-  streakCount.textContent = String(calculateStreak());
-}
-
-function updateTodayLabel() {
-  todayLabel.textContent = new Intl.DateTimeFormat("zh-Hant", {
-    month: "long",
-    day: "numeric",
-    weekday: "long",
-  }).format(new Date());
-}
-
-function syncToday() {
-  const currentDay = localDateKey();
-  if (currentDay === today) return;
-  today = currentDay;
-  updateTodayLabel();
-  renderTasks();
-}
-
-function toggleTask(taskId, checked) {
-  syncToday();
-  const completed = new Set(getCompletedTasks(today));
-  if (checked) completed.add(taskId);
-  else completed.delete(taskId);
-  state.days[today] = { completed: [...completed] };
-  saveState();
-  renderTasks();
-}
-
-function appendMessage(text, sender) {
-  const message = document.createElement("div");
-  message.className = `message message-${sender}`;
-  message.textContent = text;
-  chatWindow.append(message);
-  chatWindow.scrollTop = chatWindow.scrollHeight;
-}
-
-function chat(prompt) {
-  appendMessage(prompt, "user");
-  appendMessage(RESPONSES[prompt], "girl");
-}
-
-document.querySelector("#prompt-list").addEventListener("click", (event) => {
-  syncToday();
-  const button = event.target.closest("button[data-prompt]");
-  if (button) chat(button.dataset.prompt);
-});
-
-document.addEventListener("visibilitychange", syncToday);
-
-updateTodayLabel();
-appendMessage("嗨，今天也辛苦了！想先聊聊天，還是一起完成一件小任務呢？", "girl");
-renderTasks();
+function renderStories(){const list=$("#story-list");list.replaceChildren();STORIES.forEach((s,i)=>{const unlocked=state.bond>=s.level,card=document.createElement("article");card.className="story-card"+(unlocked?"":" locked");card.innerHTML='<div class="story-art"></div><div class="story-copy"><small></small><b></b><p></p></div><span class="story-lock"></span>';card.querySelector(".story-art").textContent=unlocked?s.icon:"🔒";card.querySelector(".story-copy small").textContent=s.tag;card.querySelector(".story-copy b").textContent=s.title;card.querySelector(".story-copy p").textContent=s.desc;card.querySelector(".story-lock").textContent=unlocked?"閱讀 →":"好感度 "+s.level;if(unlocked)card.addEventListener("click",()=>{appendMessage(s.line,"girl");switchTab("chat");state.seenStories.push(i);save()});list.append(card)})}
+function renderOutfits(){const list=$("#outfit-list");list.replaceChildren();OUTFITS.forEach(o=>{const owned=state.outfits.includes(o.id),unlocked=owned||(o.level!==undefined&&state.bond>=o.level),btn=document.createElement("button");btn.className="outfit-option"+(state.outfit===o.id?" selected":"");btn.type="button";btn.innerHTML='<span class="outfit-symbol"></span><b></b><small></small>';btn.querySelector(".outfit-symbol").textContent=o.icon;btn.querySelector("b").textContent=o.name;btn.querySelector("small").textContent=state.outfit===o.id?"目前穿著":owned?"已解鎖 · 點擊穿上":o.level!==undefined?"好感度 "+o.level+" 解鎖":"解鎖價格："+o.cost+" Credits";btn.addEventListener("click",()=>{if(!owned){if(o.level!==undefined&&state.bond<o.level){notify("好感度達到 "+o.level+" 才能解鎖這套造型。");return}if(o.cost>state.credits){notify("Credits 不足，先完成更多任務吧！");return}state.credits-=o.cost;state.outfits.push(o.id);notify("成功解鎖："+o.name)}state.outfit=o.id;$("#outfit-name").textContent=o.name;save();renderOutfits();renderStats()});list.append(btn)})}
+function switchTab(tab){$$(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));$$(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+tab));if(tab==="chat")$("#chat-input").focus({preventScroll:true})}
+$$(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+$$("[data-go]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.go)));
+$("#prompt-list").addEventListener("click",e=>{const b=e.target.closest("[data-prompt]");if(b)answer(b.dataset.prompt)});
+$("#chat-form").addEventListener("submit",e=>{e.preventDefault();const input=$("#chat-input"),value=input.value.trim();if(!value)return;input.value="";answer(value)});
+$("[data-action=greet]").addEventListener("click",()=>{appendMessage("早安！我已經準備好今天的工作清單了。先喝杯咖啡，我們一起開始吧！","girl");addBond(2);save();renderStats();notify("Zoe 的心情變好了 ♡")});
+$("#reset-game").addEventListener("click",()=>{if(!confirm("確定要重設所有遊戲進度嗎？此操作無法復原。"))return;state=fresh();save();renderTasks();renderStories();renderOutfits();renderStats();$("#chat-window").replaceChildren();appendMessage("嗨！我是 Zoe，你的私人 AI 助理。今天想先做些什麼呢？","girl");notify("遊戲進度已重設。")});
+if(state.lastVisit!==todayKey()){state.lastVisit=todayKey();save();$("#hero-line").textContent="歡迎回來！新的一天開始了，今天也讓我幫你安排妥當吧。"}
+updateGreeting();
+function updateGreeting(){const h=new Date().getHours();const greeting=h<11?"早安，老闆。":h<18?"午安，老闆。":"晚上好，老闆。";$("#greeting-title").textContent=greeting+" 今天也一起加油吧！";$("#greeting-text").textContent=h<11?"我已經整理好今天的工作清單。先喝杯咖啡，準備開始了嗎？":h<18?"忙碌了一段時間，記得休息一下。我會幫你留意接下來的安排。":"辛苦了一整天。讓我們整理一下今天的成果，再好好放鬆吧。"}
+appendMessage("嗨！我是 Zoe，你的私人 AI 助理。今天想先做些什麼呢？","girl");
+renderTasks();renderStories();renderOutfits();renderStats();
