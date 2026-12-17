@@ -26,7 +26,8 @@ let state=load(),toastTimer;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{notify("無法儲存，請檢查瀏覽器儲存空間。")}}
 function today(){return state.days[todayKey()]||{completed:[],bonus:false}}
 function completed(){return today().completed||[]}
-function setMood(mood,duration=1900){const stage=$(".visual-stage");if(!stage)return;stage.classList.remove("is-smiling","is-turning","is-celebrating");stage.classList.add("is-"+mood);const chip=$("#mood-chip");if(chip)chip.textContent=mood==="celebrating"?"✦ Zoe 為你開心！":mood==="turning"?"♡ Zoe 正在看著你": "✦ Zoe 對你露出微笑";clearTimeout(stage.moodTimer);stage.moodTimer=setTimeout(()=>stage.classList.remove("is-"+mood),duration)}
+function setMood(mood,duration=1900){const stage=$(".visual-stage");if(!stage)return;stage.classList.remove("is-smiling","is-turning","is-celebrating","is-blinking");stage.classList.add("is-"+mood);if(mood==="celebrating"||mood==="smiling")setTimeout(()=>{if(stage.isConnected)stage.classList.add("is-blinking");setTimeout(()=>stage.classList.remove("is-blinking"),240)},mood==="celebrating"?520:360);const chip=$("#mood-chip");if(chip)chip.textContent=mood==="celebrating"?"✦ Zoe 為你開心！":mood==="turning"?"♡ Zoe 正在看著你":"✦ Zoe 對你露出微笑";clearTimeout(stage.moodTimer);stage.moodTimer=setTimeout(()=>stage.classList.remove("is-"+mood),duration)}
+function startIdleBlink(){const stage=$(".visual-stage");if(!stage||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;const blink=()=>{stage.classList.add("is-blinking");setTimeout(()=>stage.classList.remove("is-blinking"),240);setTimeout(blink,2800+Math.random()*3000)};setTimeout(blink,1800+Math.random()*1800)}
 function notify(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2400)}
 function addBond(n){state.bond=Math.min(100,state.bond+n);state.xp+=n*2}
 function addCredits(n){state.credits+=n}
@@ -77,6 +78,7 @@ $("[data-action=greet]").addEventListener("click",()=>{setMood("smiling",2300);a
 $("#reset-game").addEventListener("click",()=>{if(!confirm("確定要重設所有遊戲進度嗎？此操作無法復原。"))return;state=fresh();save();renderTasks();renderStories();renderOutfits();renderStats();$("#chat-window").replaceChildren();appendMessage("嗨！我是 Zoe，你的私人 AI 助理。今天想先做些什麼呢？","girl");notify("遊戲進度已重設。")});
 if(state.lastVisit!==todayKey()){state.lastVisit=todayKey();save();$("#hero-line").textContent="歡迎回來！新的一天開始了，今天也讓我幫你安排妥當吧。"}
 updateGreeting();
+startIdleBlink();
 function updateGreeting(){const h=new Date().getHours();const greeting=h<11?"早安，老闆。":h<18?"午安，老闆。":"晚上好，老闆。";$("#greeting-title").textContent=greeting+" 今天也一起加油吧！";$("#greeting-text").textContent=h<11?"我已經整理好今天的工作清單。先喝杯咖啡，準備開始了嗎？":h<18?"忙碌了一段時間，記得休息一下。我會幫你留意接下來的安排。":"辛苦了一整天。讓我們整理一下今天的成果，再好好放鬆吧。"}
 appendMessage("嗨！我是 Zoe，你的私人 AI 助理。今天想先做些什麼呢？","girl");
 renderTasks();renderStories();renderOutfits();renderStats();
